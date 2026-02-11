@@ -1,0 +1,31 @@
+{
+  "name": "@vinegar/api",
+  "version": "0.1.0",
+  "description": "Vinegar API server",
+  "private": true,
+  "main": "./dist/index.js",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "type-check": "tsc --noEmit",
+    "clean": "rm -rf dist",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:push": "prisma db push",
+    "prisma:seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@vinegar/shared": "workspace:*",
+    "fastify": "^4.25.0",
+    "@fastify/cors": "^8.4.0",
+    "prisma": "^5.7.0",
+    "@prisma/client": "^5.7.0",
+    "zod": "^3.22.0",
+    "cheerio": "^1.0.0-rc.12"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.3.0",
+    "tsx": "^4.7.0"
+  }
+}

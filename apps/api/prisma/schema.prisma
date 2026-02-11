@@ -1,0 +1,32 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model ParentCompany {
+  id        String      @id @default(cuid())
+  name      String      @unique
+  retailers Retailer[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Retailer {
+  id              String         @id @default(cuid())
+  name            String         @unique
+  domain          String         @unique
+  parentCompanyId String?
+  parentCompany   ParentCompany? @relation(fields: [parentCompanyId], references: [id])
+  isMarketplace   Boolean        @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Vinegar - Price Comparison",
+  "version": "0.1.0",
+  "description": "Compare product prices across retailers",
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": ["http://localhost:3001/*"],
+  "action": {
+    "default_title": "Vinegar"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "background": {
+    "service_worker": "dist/service-worker.js"
+  },
+  "icons": {
+    "16": "assets/icon16.png",
+    "48": "assets/icon48.png",
+    "128": "assets/icon128.png"
+  }
+}
