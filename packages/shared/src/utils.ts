@@ -17,7 +17,7 @@ const LOCAL_IP_RANGES = [
   /^192\.168\./,
   /^10\./,
   /^172\.(1[6-9]|2[0-9]|3[0-1])\./,
-  /^fc[0-9a-f]{2}:/i, // IPv6 private
+  /^f[cd][0-9a-f]{2}:/i, // IPv6 private fc00::/7
   /^fe[8-9a-b][0-9a-f]:/i, // IPv6 link-local
 ];
 
