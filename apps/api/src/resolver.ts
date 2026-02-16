@@ -5,6 +5,7 @@ import {
   SearchEngineAdapter,
   ResolverContext,
   OfferAdapter,
+  getIntegrationNotes,
 } from "./adapters";
 
 export interface ResolveResult {
@@ -86,6 +87,8 @@ export class ProductResolver {
       );
     }
     if (exact.length === 0 && possible.length === 0) {
+      const integrationNotes = getIntegrationNotes();
+      notes.push(...integrationNotes.manufacturer, ...integrationNotes.search);
       notes.push(
         "No offers found. This may be a newer or region-specific product."
       );

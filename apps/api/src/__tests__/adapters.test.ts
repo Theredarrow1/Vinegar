@@ -1,255 +1,162 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ManufacturerWhereToBuyAdapter,
   SearchEngineAdapter,
   ResolverContext,
-} from '../adapters';
+  getIntegrationNotes,
+} from "../adapters";
 
-describe('Adapters', () => {
-  describe('ManufacturerWhereToBuyAdapter', () => {
+const baseContext: ResolverContext = {
+  title: "Sony WH-1000XM5 Headphones",
+  brand: "Sony",
+  model: "WH-1000XM5",
+  gtin: "012345678905",
+  mpn: "WH-1000XM5",
+  image: null,
+  sourceUrl: "https://example.com/product",
+  hasManufacturerOffers: true,
+};
+
+describe("Adapters", () => {
+  const originalEnv = { ...process.env };
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    process.env = { ...originalEnv };
+  });
+
+  afterEach(() => {
+    process.env = { ...originalEnv };
+    vi.unstubAllGlobals();
+  });
+
+  describe("ManufacturerWhereToBuyAdapter", () => {
     const adapter = new ManufacturerWhereToBuyAdapter();
 
-    it('should have correct name', () => {
-      expect(adapter.name).toBe('ManufacturerWhereToBuy');
+    it("should have correct name", () => {
+      expect(adapter.name).toBe("ManufacturerWhereToBuy");
     });
 
-    it('should resolve when context has GTIN', () => {
-      const context: ResolverContext = {
-        title: 'Test Product',
-        brand: 'Sony',
-        model: 'WH-1000XM5',
-        gtin: '012345678905',
-        mpn: null,
-        image: null,
-        sourceUrl: 'https://example.com/product',
-        hasManufacturerOffers: false,
-      };
-      expect(adapter.canResolve(context)).toBe(true);
+    it("should resolve when context has GTIN", () => {
+      expect(adapter.canResolve(baseContext)).toBe(true);
     });
 
-    it('should resolve when context has MPN', () => {
-      const context: ResolverContext = {
-        title: 'Test Product',
-        brand: 'Sony',
-        model: 'WH-1000XM5',
-        gtin: null,
-        mpn: 'WH-1000XM5',
-        image: null,
-        sourceUrl: 'https://example.com/product',
-        hasManufacturerOffers: true,
-      };
-      expect(adapter.canResolve(context)).toBe(true);
-    });
+    it("should return empty when no provider matches brand", async () => {
+      process.env.MANUFACTURER_WTB_PROVIDERS = JSON.stringify([
+        { brand: "Samsung", endpoint: "https://api.samsung.com/wtb" },
+      ]);
 
-    it('should resolve when hasManufacturerOffers is true', () => {
-      const context: ResolverContext = {
-        title: 'Test Product',
-        brand: 'Sony',
-        model: 'WH-1000XM5',
-        gtin: null,
-        mpn: null,
-        image: null,
-        sourceUrl: 'https://example.com/product',
-        hasManufacturerOffers: true,
-      };
-      expect(adapter.canResolve(context)).toBe(true);
-    });
-
-    it('should not resolve without identifiers', () => {
-      const context: ResolverContext = {
-        title: 'Test Product',
-        brand: 'Sony',
-        model: 'WH-1000XM5',
-        gtin: null,
-        mpn: null,
-        image: null,
-        sourceUrl: 'https://example.com/product',
-        hasManufacturerOffers: false,
-      };
-      expect(adapter.canResolve(context)).toBe(false);
-    });
-
-    it('should return mocked offers for test product with GTIN', async () => {
-      const context: ResolverContext = {
-        title: 'Test Product',
-        brand: 'Sony',
-        model: 'WH-1000XM5',
-        gtin: '012345678905',
-        mpn: null,
-        image: null,
-        sourceUrl: 'https://example.com/product',
-        hasManufacturerOffers: false,
-      };
-      const offers = await adapter.findOffers(context);
-
-      expect(offers).toHaveLength(2);
-      expect(offers[0].retailer).toBe('Best Buy');
-      expect(offers[0].price).toBe(249.99);
-      expect(offers[0].confidence).toBe('exact');
-      expect(offers[1].retailer).toBe('Walmart');
-      expect(offers[1].price).toBe(239.99);
-    });
-
-    it('should return empty offers for unknown product', async () => {
-      const context: ResolverContext = {
-        title: 'Unknown Product',
-        brand: 'Unknown',
-        model: 'XYZ',
-        gtin: '999999999999',
-        mpn: null,
-        image: null,
-        sourceUrl: 'https://example.com/product',
-        hasManufacturerOffers: false,
-      };
-      const offers = await adapter.findOffers(context);
+      const offers = await adapter.findOffers(baseContext);
       expect(offers).toEqual([]);
     });
 
-    it('should return mocked offers for product with Test Product in title', async () => {
-      const context: ResolverContext = {
-        title: 'Test Product Amazing',
-        brand: 'Sony',
-        model: 'WH-1000XM5',
-        gtin: null,
-        mpn: null,
-        image: null,
-        sourceUrl: 'https://example.com/product',
-        hasManufacturerOffers: false,
-      };
-      const offers = await adapter.findOffers(context);
+    it("should fetch and normalize offers from manufacturer API", async () => {
+      process.env.MANUFACTURER_WTB_PROVIDERS = JSON.stringify([
+        {
+          brand: "Sony",
+          endpoint: "https://api.sony.example.com/where-to-buy",
+          apiKey: "test-key",
+          apiKeyHeader: "x-api-key",
+        },
+      ]);
 
-      expect(offers).toHaveLength(2);
-      expect(offers[0].retailer).toBe('Best Buy');
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          offers: [
+            {
+              retailer: "Best Buy",
+              link: "https://www.bestbuy.com/site/123",
+              price: "$249.99",
+              shipping: "Free shipping",
+              availability: "In Stock",
+            },
+          ],
+        }),
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const offers = await adapter.findOffers(baseContext);
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(offers).toHaveLength(1);
+      expect(offers[0]).toMatchObject({
+        retailer: "Best Buy",
+        retailerUrl: "https://www.bestbuy.com/site/123",
+        price: 249.99,
+        shipping: 0,
+        total: 249.99,
+        confidence: "exact",
+      });
+      expect(offers[0].evidence.matchedOn).toContain("gtin");
     });
   });
 
-  describe('SearchEngineAdapter', () => {
+  describe("SearchEngineAdapter", () => {
     const adapter = new SearchEngineAdapter();
 
-    it('should have correct name', () => {
-      expect(adapter.name).toBe('SearchEngine');
+    it("should have correct name", () => {
+      expect(adapter.name).toBe("SearchEngine");
     });
 
-    it('should always be able to resolve', () => {
-      const context: ResolverContext = {
-        title: 'Any Product',
-        brand: null,
-        model: null,
-        gtin: null,
-        mpn: null,
-        image: null,
-        sourceUrl: 'https://example.com/product',
-        hasManufacturerOffers: false,
-      };
-      expect(adapter.canResolve(context)).toBe(true);
+    it("should require a title to resolve", () => {
+      const context: ResolverContext = { ...baseContext, title: "   " };
+      expect(adapter.canResolve(context)).toBe(false);
     });
 
-    it('should return mocked offers when brand and model are available', async () => {
-      const context: ResolverContext = {
-        title: 'Sony WH-1000XM5 Headphones',
-        brand: 'Sony',
-        model: 'WH-1000XM5',
-        gtin: null,
-        mpn: null,
-        image: null,
-        sourceUrl: 'https://example.com/product',
-        hasManufacturerOffers: false,
-      };
-      const offers = await adapter.findOffers(context);
+    it("should return empty if SERPAPI key is missing", async () => {
+      delete process.env.SERPAPI_API_KEY;
+      const offers = await adapter.findOffers(baseContext);
+      expect(offers).toEqual([]);
+    });
 
+    it("should fetch and normalize Google Shopping results from SerpAPI", async () => {
+      process.env.SERPAPI_API_KEY = "test-key";
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          shopping_results: [
+            {
+              title: "Sony WH-1000XM5 Wireless Headphones",
+              seller: "Amazon",
+              link: "https://www.amazon.com/dp/example",
+              extracted_price: 259.99,
+              shipping: "Free shipping",
+              availability: "In stock",
+            },
+            {
+              title: "Sony Headphones Bundle",
+              seller: "eBay",
+              link: "https://www.ebay.com/itm/example",
+              extracted_price: 229.99,
+              shipping: "$5.00",
+              availability: "In stock",
+            },
+          ],
+        }),
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const offers = await adapter.findOffers(baseContext);
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(offers).toHaveLength(2);
-      expect(offers[0].retailer).toBe('Amazon');
-      expect(offers[0].confidence).toBe('possible');
-      expect(offers[1].retailer).toBe('eBay');
-      expect(offers[1].confidence).toBe('possible');
+      expect(offers[0].retailer).toBe("Amazon");
+      expect(offers[0].confidence).toBe("exact");
+      expect(offers[1].retailer).toBe("eBay");
+      expect(offers[1].confidence).toBe("possible");
     });
+  });
 
-    it('should include evidence for matched offers', async () => {
-      const context: ResolverContext = {
-        title: 'Sony Product',
-        brand: 'Sony',
-        model: 'XYZ123',
-        gtin: null,
-        mpn: null,
-        image: null,
-        sourceUrl: 'https://example.com/product',
-        hasManufacturerOffers: false,
-      };
-      const offers = await adapter.findOffers(context);
+  describe("getIntegrationNotes", () => {
+    it("should report missing integration configuration", () => {
+      delete process.env.SERPAPI_API_KEY;
+      delete process.env.MANUFACTURER_WTB_PROVIDERS;
 
-      expect(offers[0].evidence).toBeDefined();
-      expect(offers[0].evidence.matchedOn).toContain('brand+model+title');
-      expect(offers[1].evidence.matchedOn).toContain('title+brand');
-    });
+      const notes = getIntegrationNotes();
 
-    it('should return empty offers if brand is missing', async () => {
-      const context: ResolverContext = {
-        title: 'Some Product',
-        brand: null,
-        model: 'XYZ123',
-        gtin: null,
-        mpn: null,
-        image: null,
-        sourceUrl: 'https://example.com/product',
-        hasManufacturerOffers: false,
-      };
-      const offers = await adapter.findOffers(context);
-      expect(offers).toEqual([]);
-    });
-
-    it('should return empty offers if model is missing', async () => {
-      const context: ResolverContext = {
-        title: 'Some Product',
-        brand: 'Sony',
-        model: null,
-        gtin: null,
-        mpn: null,
-        image: null,
-        sourceUrl: 'https://example.com/product',
-        hasManufacturerOffers: false,
-      };
-      const offers = await adapter.findOffers(context);
-      expect(offers).toEqual([]);
-    });
-
-    it('should generate search URLs correctly', async () => {
-      const context: ResolverContext = {
-        title: 'Sony WH-1000XM5 Headphones',
-        brand: 'Sony',
-        model: 'WH-1000XM5',
-        gtin: null,
-        mpn: null,
-        image: null,
-        sourceUrl: 'https://example.com/product',
-        hasManufacturerOffers: false,
-      };
-      const offers = await adapter.findOffers(context);
-
-      const amazonOffer = offers[0];
-      expect(amazonOffer.retailerUrl).toContain('amazon.com/s?k=');
-      expect(amazonOffer.retailerUrl).toContain(encodeURIComponent('Sony WH-1000XM5 Headphones'));
-
-      const ebayOffer = offers[1];
-      expect(ebayOffer.retailerUrl).toContain('ebay.com/sch/i.html?_nkw=');
-      expect(ebayOffer.retailerUrl).toContain(encodeURIComponent('Sony WH-1000XM5 Headphones'));
-    });
-
-    it('should have correct price and availability', async () => {
-      const context: ResolverContext = {
-        title: 'Test Product',
-        brand: 'TestBrand',
-        model: 'Model123',
-        gtin: null,
-        mpn: null,
-        image: null,
-        sourceUrl: 'https://example.com/product',
-        hasManufacturerOffers: false,
-      };
-      const offers = await adapter.findOffers(context);
-
-      expect(offers[0].price).toBe(259.99);
-      expect(offers[0].availability).toBe('In Stock');
-      expect(offers[1].price).toBe(229.99);
+      expect(notes.search).toHaveLength(1);
+      expect(notes.manufacturer).toHaveLength(1);
     });
   });
 });

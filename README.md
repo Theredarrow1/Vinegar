@@ -82,6 +82,7 @@ pnpm install
 # API server
 cp apps/api/.env.example apps/api/.env.local
 # Edit DATABASE_URL if needed (default: ./prisma/dev.db)
+# Add SERPAPI_API_KEY and MANUFACTURER_WTB_PROVIDERS for live offer integrations
 
 # Web app
 cp apps/web/.env.example apps/web/.env.local
@@ -155,8 +156,8 @@ When you submit a URL, the API:
    - Identifiers: GTIN, MPN
    - Product image
 3. **Runs adapters** to find offers:
-   - **ManufacturerWhereToBuyAdapter**: Uses product identifiers to find official offers
-   - **SearchEngineAdapter**: Searches by brand+model+title for possible matches
+   - **ManufacturerWhereToBuyAdapter**: Calls configured manufacturer "Where to Buy" APIs (by brand, with GTIN/MPN/title query params)
+   - **SearchEngineAdapter**: Calls SerpAPI Google Shopping (`engine=google_shopping`) for real product search offers
 4. **Separates results**:
    - **Exact matches**: Confirmed by GTIN/MPN
    - **Possible matches**: Based on title/brand similarity
@@ -241,10 +242,10 @@ Register it in `ProductResolver` class in `apps/api/src/resolver.ts`.
 
 **Phase 2 - Real Integrations** (`TODO` markers in code):
 
-1. **Replace Mocked Adapters**:
-   - Integrate Google Shopping API (or similar)
-   - Integrate manufacturer "Where to Buy" APIs
-   - Add real product search results
+1. **Enhance Live Integrations**:
+   - Add support for additional shopping search providers beyond SerpAPI
+   - Add more manufacturer endpoint mappings and response adapters
+   - Add retries/backoff and provider-specific rate-limit handling
 
 2. **Enhance Matching**:
    - Implement fuzzy string matching for brand+model
